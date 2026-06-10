@@ -64,6 +64,9 @@ class Auth extends BaseController
             return redirect()->back()->withInput()->with('error', 'Username atau password salah.');
         }
 
+        // TAMBAHKAN INI UNTUK MENCEGAH SESSION FIXATION
+        session()->regenerate();
+
         // Set session data awal
         $sessionData = [
             'user_id'   => $user['id'],

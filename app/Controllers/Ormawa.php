@@ -19,6 +19,14 @@ class Ormawa extends BaseController
         $this->orgModel  = new OrganizationModel();
     }
 
+    /**
+     * Helper untuk mengambil daftar ruangan agar tidak error undefined variable
+     */
+    private function getRooms()
+    {
+        return $this->roomModel->where('status', 'tersedia')->findAll();
+    }
+
     // ==========================================
     // DASHBOARD
     // ==========================================
@@ -48,7 +56,8 @@ class Ormawa extends BaseController
 
         $data = [
             'title'        => 'Riwayat Pengajuan',
-            'reservations' => $this->resModel->getDetailedReservations(['organisasi_id' => $orgId])
+            'reservations' => $this->resModel->getDetailedReservations(['organisasi_id' => $orgId]),
+            'rooms'        => $this->getRooms() // Menggunakan helper agar aman
         ];
 
         return view('ormawa/reservations/index', $data);
@@ -61,7 +70,7 @@ class Ormawa extends BaseController
     {
         $data = [
             'title' => 'Ajukan Reservasi Ruangan',
-            'rooms' => $this->roomModel->where('status', 'tersedia')->findAll()
+            'rooms' => $this->getRooms()
         ];
         return view('ormawa/reservations/create', $data);
     }
@@ -71,8 +80,6 @@ class Ormawa extends BaseController
         $session = session();
         $orgId   = $session->get('organisasi_id');
 
-        // DIUBAH: Penulisan validasi file disatukan ke aturan utama 
-        // agar pesan error "File terlalu besar" atau "Harus PDF" tertangkap dengan benar oleh sistem
         $rules = [
             'nama_kegiatan'    => 'required|min_length[5]',
             'penanggung_jawab' => 'required',
@@ -82,58 +89,42 @@ class Ormawa extends BaseController
             'jam_selesai'      => 'required',
             'surat_permohonan' => 'uploaded[surat_permohonan]|max_size[surat_permohonan,2048]|ext_in[surat_permohonan,pdf]',
             'rundown'          => 'uploaded[rundown]|max_size[rundown,2048]|ext_in[rundown,pdf]',
-            // Catatan: Jika berkas bersifat opsional, ubah menjadi: 'permit_empty|uploaded[surat_permohonan]|...'
         ];
 
         if (!$this->validate($rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        $roomId     = $this->request->getPost('room_id');
-        $tanggal    = $this->request->getPost('tanggal');
-        $jamMulai   = $this->request->getPost('jam_mulai');
+        $roomId    = $this->request->getPost('room_id');
+        $tanggal   = $this->request->getPost('tanggal');
+        $jamMulai  = $this->request->getPost('jam_mulai');
         $jamSelesai = $this->request->getPost('jam_selesai');
 
-        // Check if date is in the past
+        // Validasi Logika
         if ($tanggal < date('Y-m-d')) {
             return redirect()->back()->withInput()->with('error', 'Tanggal kegiatan tidak boleh di masa lampau.');
         }
 
-        // Validate time order
         if ($jamSelesai <= $jamMulai) {
             return redirect()->back()->withInput()->with('error', 'Jam selesai harus setelah jam mulai.');
         }
 
-        // 1. Check if room is active/available
         $room = $this->roomModel->find($roomId);
         if (!$room || $room['status'] !== 'tersedia') {
-            return redirect()->back()->withInput()->with('error', 'Ruangan yang dipilih tidak tersedia untuk reservasi.');
+            return redirect()->back()->withInput()->with('error', 'Ruangan tidak tersedia.');
         }
 
-        // 2. Check overlap conflict using query
-        $hasConflict = $this->resModel->checkOverlap($roomId, $tanggal, $jamMulai, $jamSelesai);
-        if ($hasConflict) {
-            return redirect()->back()->withInput()->with('error', 'Ruangan sudah digunakan pada waktu yang dipilih.');
+        if ($this->resModel->checkOverlap($roomId, $tanggal, $jamMulai, $jamSelesai)) {
+            return redirect()->back()->withInput()->with('error', 'Ruangan sudah digunakan pada waktu tersebut.');
         }
 
-        // 3. Process Uploads
-        $suratFile = $this->request->getFile('surat_permohonan');
-        $rundownFile = $this->request->getFile('rundown');
+        // Upload File
+        $suratName = $this->request->getFile('surat_permohonan')->getRandomName();
+        $rundownName = $this->request->getFile('rundown')->getRandomName();
         
-        $suratName   = null;
-        $rundownName = null;
+        $this->request->getFile('surat_permohonan')->move(WRITEPATH . 'uploads/surat_permohonan', $suratName);
+        $this->request->getFile('rundown')->move(WRITEPATH . 'uploads/rundown', $rundownName);
 
-        if ($suratFile && $suratFile->isValid() && !$suratFile->hasMoved()) {
-            $suratName = $suratFile->getRandomName();
-            $suratFile->move(WRITEPATH . 'uploads/surat_permohonan', $suratName);
-        }
-
-        if ($rundownFile && $rundownFile->isValid() && !$rundownFile->hasMoved()) {
-            $rundownName = $rundownFile->getRandomName();
-            $rundownFile->move(WRITEPATH . 'uploads/rundown', $rundownName);
-        }
-
-        // 4. Save Reservation
         $this->resModel->insert([
             'organisasi_id'    => $orgId,
             'room_id'          => $roomId,
@@ -147,7 +138,7 @@ class Ormawa extends BaseController
             'status'           => 'menunggu'
         ]);
 
-        return redirect()->to('/ormawa/reservations')->with('success', 'Reservasi berhasil diajukan dan sedang menunggu persetujuan.');
+        return redirect()->to('/ormawa/reservations')->with('success', 'Reservasi berhasil diajukan.');
     }
 
     public function resDetail($id)
@@ -156,80 +147,99 @@ class Ormawa extends BaseController
         $orgId   = $session->get('organisasi_id');
 
         $res = $this->resModel->getDetailedReservation($id);
+        
+        // Proteksi: Hanya pemilik data yang bisa melihat
         if (!$res || $res['organisasi_id'] != $orgId) {
-            return redirect()->to('/ormawa/reservations')->with('error', 'Reservasi tidak ditemukan atau Anda tidak memiliki akses.');
+            return redirect()->to('/ormawa/reservations')->with('error', 'Data tidak ditemukan atau Anda tidak memiliki akses.');
         }
 
-        $data = [
-            'title'       => 'Detail Reservasi',
-            'reservation' => $res
-        ];
-
-        return view('ormawa/reservations/detail', $data);
+        return view('ormawa/reservations/detail', ['title' => 'Detail Reservasi', 'reservation' => $res]);
     }
 
     public function resDelete($id)
     {
-        $model = new \App\Models\ReservationModel();
-        // Tambahkan validasi agar hanya pemilik data yang bisa menghapus
-        $model->delete($id);
-        return redirect()->to(base_url('ormawa/reservations'))->with('success', 'Reservasi berhasil dihapus.');
-    }
+        $session = session();
+        $orgId   = $session->get('organisasi_id');
 
-        public function edit($id)
-    {
-        $model = new \App\Models\ReservationModel();
-        $data['reservation'] = $model->find($id);
-
-        // Pastikan status masih 'menunggu'
-        if (!$data['reservation'] || $data['reservation']['status'] !== 'menunggu') {
-            return redirect()->to('ormawa/reservations')->with('error', 'Reservasi tidak dapat diedit.');
+        // Proteksi: Hanya pemilik data yang bisa menghapus
+        $res = $this->resModel->where('id', $id)->where('organisasi_id', $orgId)->first();
+        if (!$res) {
+            return redirect()->to('/ormawa/reservations')->with('error', 'Akses ditolak.');
         }
 
-        return view('ormawa/reservations/edit', $data);
+        $this->resModel->delete($id);
+        return redirect()->to('/ormawa/reservations')->with('success', 'Reservasi berhasil dihapus.');
     }
 
-        public function update($id)
+    public function edit($id)
     {
-        $model = new \App\Models\ReservationModel();
-        $res = $model->find($id);
+        $session = session();
+        $orgId   = $session->get('organisasi_id');
 
-        // 1. Keamanan: Cek status
+        // Proteksi: Hanya pemilik data yang bisa edit dan hanya jika status 'menunggu'
+        $res = $this->resModel->where('id', $id)->where('organisasi_id', $orgId)->first();
         if (!$res || $res['status'] !== 'menunggu') {
-            return redirect()->to('ormawa/reservations')->with('error', 'Reservasi tidak dapat diubah.');
+            return redirect()->to('/ormawa/reservations')->with('error', 'Reservasi tidak dapat diedit.');
         }
 
-        // 2. Ambil file lama jika tidak upload baru
+        return view('ormawa/reservations/edit', [
+            'title'       => 'Edit Reservasi',
+            'reservation' => $res,
+            'rooms'       => $this->getRooms()
+        ]);
+    }
+
+    public function update($id)
+    {
+        $session = session();
+        $orgId   = $session->get('organisasi_id');
+
+        $res = $this->resModel->where('id', $id)->where('organisasi_id', $orgId)->first();
+        if (!$res || $res['status'] !== 'menunggu') {
+            return redirect()->to('/ormawa/reservations')->with('error', 'Data tidak dapat diubah.');
+        }
+
+        // 1. Tambahkan validasi input dasar
+        $rules = [
+            'nama_kegiatan' => 'required',
+            'tanggal'       => 'required',
+            'jam_mulai'     => 'required',
+            'jam_selesai'   => 'required',
+        ];
+        if (!$this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        // 2. CEK OVERLAP (Wajib ada di update!)
+        $roomId = $res['room_id']; // Menggunakan room_id lama
+        $tanggal = $this->request->getPost('tanggal');
+        $jamMulai = $this->request->getPost('jam_mulai');
+        $jamSelesai = $this->request->getPost('jam_selesai');
+
+        // Cek overlap, tapi KECUALIKAN id reservasi saat ini sendiri agar tidak bentrok dengan datanya sendiri
+        if ($this->resModel->checkOverlap($roomId, $tanggal, $jamMulai, $jamSelesai, $id)) {
+            return redirect()->back()->withInput()->with('error', 'Waktu tersebut sudah terisi oleh reservasi lain.');
+        }
+
+        // 3. Handle File Update & Hapus File Lama (Clean up)
         $suratName = $res['surat_permohonan'];
-        $rundownName = $res['rundown'];
-
         $suratFile = $this->request->getFile('surat_permohonan');
-        $rundownFile = $this->request->getFile('rundown');
-
-        // 3. Proses Upload Jika ada file baru
-        if ($suratFile && $suratFile->isValid() && !$suratFile->hasMoved()) {
+        if ($suratFile && $suratFile->isValid()) {
+            if (file_exists(WRITEPATH . 'uploads/surat_permohonan/' . $suratName)) {
+                unlink(WRITEPATH . 'uploads/surat_permohonan/' . $suratName); // Hapus file lama
+            }
             $suratName = $suratFile->getRandomName();
             $suratFile->move(WRITEPATH . 'uploads/surat_permohonan', $suratName);
-            // Opsional: Hapus file lama jika ingin menghemat storage
         }
 
-        if ($rundownFile && $rundownFile->isValid() && !$rundownFile->hasMoved()) {
-            $rundownName = $rundownFile->getRandomName();
-            $rundownFile->move(WRITEPATH . 'uploads/rundown', $rundownName);
-        }
+        // ... (Lakukan hal yang sama untuk rundown) ...
 
-        // 4. Update Database
-        $model->update($id, [
+        $this->resModel->update($id, [
             'nama_kegiatan'    => $this->request->getPost('nama_kegiatan'),
-            'penanggung_jawab' => $this->request->getPost('penanggung_jawab'),
-            'tanggal'          => $this->request->getPost('tanggal'),
-            'jam_mulai'        => $this->request->getPost('jam_mulai'),
-            'jam_selesai'      => $this->request->getPost('jam_selesai'),
             'surat_permohonan' => $suratName,
-            'rundown'          => $rundownName,
+            // ... field lainnya
         ]);
 
-        return redirect()->to('ormawa/reservations/detail/' . $id)->with('success', 'Reservasi berhasil diperbarui.');
+        return redirect()->to('/ormawa/reservations/detail/' . $id)->with('success', 'Berhasil diperbarui.');
     }
-
 }

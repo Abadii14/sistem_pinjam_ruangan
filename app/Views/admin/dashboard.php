@@ -1,3 +1,14 @@
+<?php
+/**
+ * @var int $total_ormawa
+ * @var int $total_ruangan
+ * @var int $total_reservasi
+ * @var int $res_menunggu
+ * @var int $res_disetujui
+ * @var int $res_ditolak
+ */
+?>
+
 <?= $this->extend('layout/main') ?>
 
 <?= $this->section('content') ?>

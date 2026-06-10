@@ -107,5 +107,12 @@ class Filters extends BaseFilters
      *
      * @var array<string, array<string, list<string>>>
      */
-    public array $filters = [];
+    public array $filters = [
+        'auth' => [
+            'before' => [
+                'admin/*',   // Semua URL setelah domain.com/admin/ akan dicek loginnya
+                'ormawa/*',  // Semua URL setelah domain.com/ormawa/ akan dicek loginnya
+            ]
+        ]
+    ];
 }

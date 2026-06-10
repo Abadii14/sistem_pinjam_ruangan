@@ -457,16 +457,14 @@ class Admin extends BaseController
 
         public function deleteReservation($id)
     {
-        $model = new \App\Models\ReservationModel();
-        $res = $model->find($id);
+        $res = $this->resModel->find($id); // Gunakan $this->resModel
 
-        // Cek apakah data ada dan statusnya sudah disetujui
         if ($res && $res['status'] === 'disetujui') {
             return redirect()->back()->with('error', 'Reservasi yang sudah disetujui tidak dapat dihapus.');
         }
 
-        $model->delete($id);
-        return redirect()->to('admin/reservations')->with('success', 'Reservasi berhasil dihapus.');
+        $this->resModel->delete($id);
+        return redirect()->to('/admin/reservations')->with('success', 'Reservasi berhasil dihapus.');
     }
 
 }

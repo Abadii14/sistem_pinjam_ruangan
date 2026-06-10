@@ -1,3 +1,9 @@
+<?php
+/**
+ * @var array $rooms
+ */
+?>
+
 <?= $this->extend('layout/main') ?>
 
 <?= $this->section('content') ?>
@@ -38,6 +44,8 @@
                         <td class="text-center">
                             <?php if ($room['status'] === 'tersedia') : ?>
                                 <span class="badge bg-success text-white">Tersedia</span>
+                            <?php elseif ($room['status'] === 'sedang digunakan') : ?>
+                                <span class="badge bg-warning text-dark">Sedang Digunakan</span>
                             <?php else : ?>
                                 <span class="badge bg-danger text-white">Tidak Tersedia</span>
                             <?php endif; ?>
@@ -49,7 +57,7 @@
                             <a href="<?= base_url('admin/rooms/edit/' . $room['id']) ?>" class="btn btn-sm btn-warning text-dark me-1" title="Edit">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </a>
-                            <a href="<?= base_url('admin/rooms/delete/' . $room['id']) ?>" class="btn btn-sm btn-danger text-white" onclick="return confirm('Apakah Anda yakin ingin menghapus ruangan ini? Semua data reservasi terkait juga akan terhapus.');" title="Hapus">
+                            <a href="<?= base_url('admin/rooms/delete/' . $room['id']) ?>" class="btn btn-sm btn-danger text-white btn-hapus" title="Hapus">
                                 <i class="fa-solid fa-trash-can"></i>
                             </a>
                         </td>

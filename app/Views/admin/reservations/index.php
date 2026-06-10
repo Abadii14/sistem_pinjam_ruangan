@@ -16,8 +16,7 @@
     </div>
 </div>
 
-<!-- Filters Card -->
-<div class="card card-custom bg-white p-4 mb-4">
+<div class="card card-custom bg-white p-4 mb-4" style="border-radius: 12px; border: none; box-shadow: 0 4px 20px rgba(0,0,0,0.05);">
     <h6 class="fw-bold mb-3 text-secondary"><i class="fa-solid fa-filter me-1"></i> Filter Pencarian</h6>
     <form action="<?= base_url('admin/reservations') ?>" method="GET">
         <div class="row g-3">
@@ -50,16 +49,15 @@
             
             <div class="col-md-2 d-flex align-items-end">
                 <div class="w-100 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary w-100 fw-semibold"><i class="fa-solid fa-search"></i> Cari</button>
-                    <a href="<?= base_url('admin/reservations') ?>" class="btn btn-outline-secondary" title="Reset Filter"><i class="fa-solid fa-sync"></i></a>
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold" style="border-radius: 8px;"><i class="fa-solid fa-search"></i> Cari</button>
+                    <a href="<?= base_url('admin/reservations') ?>" class="btn btn-outline-secondary" title="Reset Filter" style="border-radius: 8px;"><i class="fa-solid fa-sync"></i></a>
                 </div>
             </div>
         </div>
     </form>
 </div>
 
-<!-- List Reservations Card -->
-<div class="card card-custom bg-white p-4">
+<div class="card card-custom bg-white p-4" style="border-radius: 12px; border: none; box-shadow: 0 4px 20px rgba(0,0,0,0.05);">
     <div class="table-responsive">
         <table class="table table-hover align-middle datatables w-100">
             <thead class="table-light text-secondary small">
@@ -92,26 +90,26 @@
                         </td>
                         <td class="text-center">
                             <?php if ($res['status'] === 'menunggu') : ?>
-                                <span class="badge badge-status bg-warning text-dark">Menunggu</span>
+                                <span class="badge bg-warning text-dark px-3 py-2" style="border-radius: 20px; font-weight: 500;">Menunggu</span>
                             <?php elseif ($res['status'] === 'disetujui') : ?>
-                                <span class="badge badge-status bg-success text-white">Disetujui</span>
+                                <span class="badge bg-success text-white px-3 py-2" style="border-radius: 20px; font-weight: 500;">Disetujui</span>
                             <?php else : ?>
-                                <span class="badge badge-status bg-danger text-white">Ditolak</span>
+                                <span class="badge bg-danger text-white px-3 py-2" style="border-radius: 20px; font-weight: 500;">Ditolak</span>
                             <?php endif; ?>
                         </td>
                         <td class="text-center">
-                            <a href="<?= base_url('admin/reservations/detail/' . $res['id']) ?>" class="btn btn-sm btn-info text-white me-1" title="Tinjau">
+                            <a href="<?= base_url('admin/reservations/detail/' . $res['id']) ?>" class="btn btn-sm btn-info text-white me-1" title="Tinjau" style="border-radius: 8px; width: 32px; height: 32px; padding: 0; line-height: 32px;">
                                 <i class="fa-solid fa-eye"></i>
                             </a>
                             
                             <?php if ($res['status'] === 'disetujui') : ?>
-                                <button type="button" class="btn btn-sm btn-danger text-white" style="opacity: 0.4; cursor: not-allowed;" title="Data disetujui tidak dapat dihapus" disabled>
+                                <button type="button" class="btn btn-sm btn-danger text-white" style="opacity: 0.3; cursor: not-allowed; border-radius: 8px; width: 32px; height: 32px; padding: 0; line-height: 32px;" title="Data disetujui tidak dapat dihapus" disabled>
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             <?php else : ?>
-                                <form action="<?= base_url('admin/reservations/delete/' . $res['id']) ?>" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus reservasi ini?');">
+                                <form action="<?= base_url('admin/reservations/delete/' . $res['id']) ?>" method="POST" class="d-inline form-hapus">
                                     <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn-sm btn-danger text-white" title="Hapus">
+                                    <button type="submit" class="btn btn-sm btn-danger text-white" title="Hapus" style="border-radius: 8px; width: 32px; height: 32px; padding: 0; line-height: 32px;">
                                         <i class="fa-solid fa-trash-can"></i>
                                     </button>
                                 </form>
@@ -123,4 +121,55 @@
         </table>
     </div>
 </div>
+
+<!-- JavaScript Modifikasi UI SweetAlert2 (Cara Terjamin Pasti Berubah) -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+    $(document).ready(function() {
+        $('.form-hapus').on('submit', function(e) {
+            e.preventDefault();
+            
+            const form = this;
+
+            Swal.fire({
+                title: 'Apakah Anda yakin?',
+                text: "Data reservasi ini akan dihapus secara permanen dari sistem!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: '<i class="fa-solid fa-trash-can me-1"></i> Ya, Hapus Data',
+                cancelButtonText: 'Batalkan',
+                reverseButtons: true,
+                
+                // LANGKAH UTAMA: Matikan styling bawaan SweetAlert2 agar mau membaca Class Bootstrap kita
+                buttonsStyling: false, 
+                
+                // Terapkan class Bootstrap secara eksplisit ke tombolnya
+                customClass: {
+                    popup: 'border-radius-16 p-4 shadow-lg text-center',
+                    confirmButton: 'btn btn-danger btn-lg px-4 mx-2 fw-semibold fallback-btn',
+                    cancelButton: 'btn btn-secondary btn-lg px-4 mx-2 fw-semibold fallback-btn',
+                    title: 'fw-bold text-dark pt-3 fs-4',
+                    htmlContainer: 'text-muted small pb-2'
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
+    });
+</script>
+
+<style>
+    /* CSS Tambahan Khusus untuk Memaksa Perubahan Radius & Layout Tombol */
+    .border-radius-16 {
+        border-radius: 16px !important;
+    }
+    .fallback-btn {
+        min-width: 130px !important;
+        border-radius: 8px !important;
+        font-size: 14px !important;
+    }
+</style>
+
 <?= $this->endSection() ?>

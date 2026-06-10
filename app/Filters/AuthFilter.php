@@ -10,30 +10,28 @@ class AuthFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
-        $session = session();
-        if (!$session->get('logged_in')) {
+        // Jika user BELUM login
+        if (!session()->get('logged_in')) {
+            // Lempar ke halaman login
             return redirect()->to('/login')->with('error', 'Silakan login terlebih dahulu.');
         }
 
-        // Periksa izin peran jika parameter diteruskan ke filter (misal: auth:admin)
-        if (!empty($arguments)) {
-            $userRole = $session->get('role');
-            if (!in_array($userRole, $arguments)) {
-                if ($userRole === 'admin') {
-                    return redirect()->to('/admin/dashboard')->with('error', 'Anda tidak memiliki akses ke halaman tersebut.');
-                } elseif ($userRole === 'ormawa') {
-                    return redirect()->to('/ormawa/dashboard')->with('error', 'Anda tidak memiliki akses ke halaman tersebut.');
-                } else {
-                    // JIKA ROLE TIDAK DIKENALI: Paksa logout demi keamanan
-                    $session->destroy();
-                    return redirect()->to('/login')->with('error', 'Sesi Anda tidak valid, silakan login kembali.');
-                }
-            }
+        // TAMBAHAN KEAMANAN (Optional tapi disarankan):
+        // Memastikan admin tidak masuk ke area ormawa dan sebaliknya
+        $uri = service('uri')->getSegment(1); // Mengambil segmen pertama (admin/ormawa)
+        $role = session()->get('role');
+
+        if ($uri === 'admin' && $role !== 'admin') {
+            return redirect()->to('/ormawa/dashboard')->with('error', 'Anda tidak memiliki akses ke area Admin.');
+        }
+
+        if ($uri === 'ormawa' && $role !== 'ormawa') {
+            return redirect()->to('/admin/dashboard')->with('error', 'Anda tidak memiliki akses ke area ORMAWA.');
         }
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
     {
-        // No action needed
+        // Tidak perlu aksi apa-apa setelah request
     }
 }
