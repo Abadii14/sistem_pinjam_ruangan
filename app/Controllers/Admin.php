@@ -35,6 +35,7 @@ class Admin extends BaseController
             'res_menunggu'   => $this->resModel->where('status', 'menunggu')->countAllResults(),
             'res_disetujui'  => $this->resModel->where('status', 'disetujui')->countAllResults(),
             'res_ditolak'    => $this->resModel->where('status', 'ditolak')->countAllResults(),
+            'res_selesai'    => $this->resModel->where('status', 'selesai')->countAllResults(),
         ];
 
         return view('admin/dashboard', $data);
@@ -319,6 +320,23 @@ class Admin extends BaseController
             return redirect()->to('/admin/rooms')->with('error', 'Data ruangan tidak ditemukan.');
         }
 
+        // Hapus berkas fisik pdf dari reservasi yang terkait ruangan ini sebelum dihapus
+        $reservations = $this->resModel->where('room_id', $id)->findAll();
+        foreach ($reservations as $res) {
+            if (!empty($res['surat_permohonan'])) {
+                $pathSurat = WRITEPATH . 'uploads/surat_permohonan/' . basename($res['surat_permohonan']);
+                if (file_exists($pathSurat)) {
+                    @unlink($pathSurat);
+                }
+            }
+            if (!empty($res['rundown'])) {
+                $pathRundown = WRITEPATH . 'uploads/rundown/' . basename($res['rundown']);
+                if (file_exists($pathRundown)) {
+                    @unlink($pathRundown);
+                }
+            }
+        }
+
         if ($this->roomModel->delete($id)) {
             return redirect()->to('/admin/rooms')->with('success', 'Ruangan berhasil dihapus.');
         }
@@ -442,25 +460,48 @@ class Admin extends BaseController
             return redirect()->to('/admin/reservations')->with('error', 'Reservasi tidak ditemukan.');
         }
 
-        $catatan = $this->request->getPost('catatan_admin');
+        $catatan = trim($this->request->getPost('catatan_admin') ?? '');
 
-        // Sistem HANYA mengupdate data yang sedang dibuka oleh Admin saja
+        // Validasi: Jika status sebelumnya disetujui, alasan pembatalan wajib diisi
+        if ($res['status'] === 'disetujui' && empty($catatan)) {
+            return redirect()->back()->withInput()->with('error', 'Alasan pembatalan/penolakan wajib diisi untuk permohonan yang sudah disetujui.');
+        }
+
         $this->resModel->update($id, [
             'status'        => 'ditolak',
             'catatan_admin' => $catatan ? $catatan : 'Mohon maaf, pengajuan Anda belum dapat disetujui setelah ditinjau oleh Admin.'
         ]);
 
-        // Pengajuan ORMAWA lain yang antre di jam yang sama TIDAK AKAN ikut tertolak,
-        // sehingga mereka masih punya harapan untuk disetujui nanti.
-        return redirect()->to("/admin/reservations/detail/{$id}")->with('success', 'Reservasi berhasil ditolak.');
+        return redirect()->to("/admin/reservations/detail/{$id}")->with('success', 'Reservasi berhasil dibatalkan dan ditolak.');
     }
 
-        public function deleteReservation($id)
+    public function deleteReservation($id)
     {
-        $res = $this->resModel->find($id); // Gunakan $this->resModel
+        $res = $this->resModel->find($id);
 
-        if ($res && $res['status'] === 'disetujui') {
-            return redirect()->back()->with('error', 'Reservasi yang sudah disetujui tidak dapat dihapus.');
+        if (!$res) {
+            return redirect()->to('/admin/reservations')->with('error', 'Data reservasi tidak ditemukan.');
+        }
+
+        // Cek apakah reservasi sudah selesai (baik lewat status database selesai maupun lewat batas waktu)
+        $isFinished = ($res['status'] === 'selesai') || ($res['status'] === 'disetujui' && (new \DateTime('now', new \DateTimeZone('Asia/Makassar')) > new \DateTime($res['tanggal'] . ' ' . $res['jam_selesai'], new \DateTimeZone('Asia/Makassar'))));
+
+        if ($res['status'] === 'disetujui' && !$isFinished) {
+            return redirect()->back()->with('error', 'Reservasi yang sedang berlangsung atau akan datang tidak dapat dihapus.');
+        }
+
+        // Hapus berkas fisik dari server sebelum menghapus record database
+        if (!empty($res['surat_permohonan'])) {
+            $pathSurat = WRITEPATH . 'uploads/surat_permohonan/' . basename($res['surat_permohonan']);
+            if (file_exists($pathSurat)) {
+                @unlink($pathSurat);
+            }
+        }
+        if (!empty($res['rundown'])) {
+            $pathRundown = WRITEPATH . 'uploads/rundown/' . basename($res['rundown']);
+            if (file_exists($pathRundown)) {
+                @unlink($pathRundown);
+            }
         }
 
         $this->resModel->delete($id);

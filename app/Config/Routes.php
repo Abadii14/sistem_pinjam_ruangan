@@ -5,7 +5,7 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 
 // Root URL redirection based on login status
-$routes->get('/', 'Auth::index');
+$routes->get('/', 'LandingController::index');
 
 // Authentication routes
 $routes->get('login', 'Auth::login');
@@ -61,4 +61,6 @@ $routes->group('ormawa', ['filter' => 'auth:ormawa'], function($routes) {
     // Perbaikan: Pastikan method di controller sesuai dengan ini
     $routes->get('reservations/edit/(:num)', 'Ormawa::edit/$1'); 
     $routes->post('reservations/update/(:num)', 'Ormawa::update/$1'); 
+    $routes->post('reservations/delete/(:num)', 'Ormawa::resDelete/$1');
+    $routes->post('reservations/finish/(:num)', 'Ormawa::resFinish/$1');
 });

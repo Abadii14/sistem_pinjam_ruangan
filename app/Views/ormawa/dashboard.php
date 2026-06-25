@@ -3,8 +3,11 @@
  * @var array $reservation
  * @var array $rooms
  * @var array $reservations
- * @var array $total_res
- * @var array $res_menunggu
+ * @var int $total_res
+ * @var int $res_menunggu
+ * @var int $res_disetujui
+ * @var int $res_ditolak
+ * @var int $res_selesai
  */
 ?>
 
@@ -19,62 +22,77 @@
 </div>
 
 <!-- ORMAWA Stats Cards -->
-<div class="row g-4 mb-4">
+<div class="row g-3 mb-4">
     <!-- Total Pengajuan -->
-    <div class="col-md-3">
+    <div class="col">
         <div class="card card-custom h-100 border-start border-4 border-primary bg-white p-3">
             <div class="d-flex align-items-center justify-content-between">
                 <div>
-                    <h6 class="text-muted fw-semibold mb-2">Total Pengajuan</h6>
+                    <h6 class="text-muted fw-semibold mb-2" style="font-size: 13px;">Total Pengajuan</h6>
                     <h2 class="fw-bold mb-0"><?= esc($total_res) ?></h2>
                 </div>
-                <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-3">
-                    <i class="fa-solid fa-list-check fa-xl"></i>
+                <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2">
+                    <i class="fa-solid fa-list-check fa-lg"></i>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Menunggu Persetujuan -->
-    <div class="col-md-3">
+    <div class="col">
         <div class="card card-custom h-100 border-start border-4 border-warning bg-white p-3">
             <div class="d-flex align-items-center justify-content-between">
                 <div>
-                    <h6 class="text-muted fw-semibold mb-2">Menunggu</h6>
+                    <h6 class="text-muted fw-semibold mb-2" style="font-size: 13px;">Menunggu</h6>
                     <h2 class="fw-bold mb-0"><?= esc($res_menunggu) ?></h2>
                 </div>
-                <div class="bg-warning bg-opacity-10 text-warning rounded-3 p-3">
-                    <i class="fa-solid fa-clock fa-xl"></i>
+                <div class="bg-warning bg-opacity-10 text-warning rounded-3 p-2">
+                    <i class="fa-solid fa-clock fa-lg"></i>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Disetujui -->
-    <div class="col-md-3">
+    <div class="col">
         <div class="card card-custom h-100 border-start border-4 border-success bg-white p-3">
             <div class="d-flex align-items-center justify-content-between">
                 <div>
-                    <h6 class="text-muted fw-semibold mb-2">Disetujui</h6>
+                    <h6 class="text-muted fw-semibold mb-2" style="font-size: 13px;">Disetujui</h6>
                     <h2 class="fw-bold mb-0"><?= esc($res_disetujui) ?></h2>
                 </div>
-                <div class="bg-success bg-opacity-10 text-success rounded-3 p-3">
-                    <i class="fa-solid fa-circle-check fa-xl"></i>
+                <div class="bg-success bg-opacity-10 text-success rounded-3 p-2">
+                    <i class="fa-solid fa-circle-check fa-lg"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Selesai -->
+    <div class="col">
+        <div class="card card-custom h-100 border-start border-4 border-info bg-white p-3">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <h6 class="text-muted fw-semibold mb-2" style="font-size: 13px;">Selesai</h6>
+                    <h2 class="fw-bold mb-0"><?= esc($res_selesai ?? 0) ?></h2>
+                </div>
+                <div class="bg-info bg-opacity-10 text-info rounded-3 p-2">
+                    <i class="fa-solid fa-flag-checkered fa-lg"></i>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Ditolak -->
-    <div class="col-md-3">
+    <div class="col">
         <div class="card card-custom h-100 border-start border-4 border-danger bg-white p-3">
             <div class="d-flex align-items-center justify-content-between">
                 <div>
-                    <h6 class="text-muted fw-semibold mb-2">Ditolak</h6>
+                    <h6 class="text-muted fw-semibold mb-2" style="font-size: 13px;">Ditolak</h6>
                     <h2 class="fw-bold mb-0"><?= esc($res_ditolak) ?></h2>
                 </div>
-                <div class="bg-danger bg-opacity-10 text-danger rounded-3 p-3">
-                    <i class="fa-solid fa-circle-xmark fa-xl"></i>
+                <div class="bg-danger bg-opacity-10 text-danger rounded-3 p-2">
+                    <i class="fa-solid fa-circle-xmark fa-lg"></i>
                 </div>
             </div>
         </div>

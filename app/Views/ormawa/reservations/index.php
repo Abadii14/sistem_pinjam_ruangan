@@ -39,7 +39,11 @@
                         <td><?= esc($res['nama_ruangan']) ?></td>
                         <td><?= date('d M Y', strtotime($res['tanggal'])) ?></td>
                         <td class="text-center">
-                            <?php if ($res['status'] === 'menunggu') : ?>
+                            <?php 
+                            $isFinished = ($res['status'] === 'selesai') || ($res['status'] === 'disetujui' && (new \DateTime('now', new \DateTimeZone('Asia/Makassar')) > new \DateTime($res['tanggal'] . ' ' . $res['jam_selesai'], new \DateTimeZone('Asia/Makassar'))));
+                            if ($isFinished) : ?>
+                                <span class="badge bg-info text-white">Selesai</span>
+                            <?php elseif ($res['status'] === 'menunggu') : ?>
                                 <span class="badge bg-warning text-dark">Menunggu</span>
                             <?php elseif ($res['status'] === 'disetujui') : ?>
                                 <span class="badge bg-success text-white">Disetujui</span>

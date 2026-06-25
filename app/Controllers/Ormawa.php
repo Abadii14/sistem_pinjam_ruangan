@@ -41,6 +41,7 @@ class Ormawa extends BaseController
             'res_disetujui'  => $this->resModel->where('organisasi_id', $orgId)->where('status', 'disetujui')->countAllResults(),
             'res_ditolak'    => $this->resModel->where('organisasi_id', $orgId)->where('status', 'ditolak')->countAllResults(),
             'res_menunggu'   => $this->resModel->where('organisasi_id', $orgId)->where('status', 'menunggu')->countAllResults(),
+            'res_selesai'    => $this->resModel->where('organisasi_id', $orgId)->where('status', 'selesai')->countAllResults(),
         ];
 
         return view('ormawa/dashboard', $data);
@@ -161,14 +162,32 @@ class Ormawa extends BaseController
         $session = session();
         $orgId   = $session->get('organisasi_id');
 
-        // Proteksi: Hanya pemilik data yang bisa menghapus
+        // Proteksi: Hanya pemilik data yang bisa menghapus dan hanya jika status 'menunggu'
         $res = $this->resModel->where('id', $id)->where('organisasi_id', $orgId)->first();
         if (!$res) {
             return redirect()->to('/ormawa/reservations')->with('error', 'Akses ditolak.');
         }
 
+        if ($res['status'] !== 'menunggu') {
+            return redirect()->to('/ormawa/reservations')->with('error', 'Hanya pengajuan dengan status "Menunggu" yang dapat dibatalkan/dihapus.');
+        }
+
+        // Hapus file fisik dari server
+        if (!empty($res['surat_permohonan'])) {
+            $pathSurat = WRITEPATH . 'uploads/surat_permohonan/' . basename($res['surat_permohonan']);
+            if (file_exists($pathSurat)) {
+                @unlink($pathSurat);
+            }
+        }
+        if (!empty($res['rundown'])) {
+            $pathRundown = WRITEPATH . 'uploads/rundown/' . basename($res['rundown']);
+            if (file_exists($pathRundown)) {
+                @unlink($pathRundown);
+            }
+        }
+
         $this->resModel->delete($id);
-        return redirect()->to('/ormawa/reservations')->with('success', 'Reservasi berhasil dihapus.');
+        return redirect()->to('/ormawa/reservations')->with('success', 'Reservasi berhasil dibatalkan dan dihapus.');
     }
 
     public function edit($id)
@@ -199,47 +218,104 @@ class Ormawa extends BaseController
             return redirect()->to('/ormawa/reservations')->with('error', 'Data tidak dapat diubah.');
         }
 
-        // 1. Tambahkan validasi input dasar
+        // 1. Validasi input dasar dan berkas
         $rules = [
-            'nama_kegiatan' => 'required',
-            'tanggal'       => 'required',
+            'nama_kegiatan' => 'required|min_length[5]',
+            'tanggal'       => 'required|valid_date[Y-m-d]',
             'jam_mulai'     => 'required',
             'jam_selesai'   => 'required',
         ];
+
+        // Validasi berkas jika diunggah baru
+        $suratFile = $this->request->getFile('surat_permohonan');
+        if ($suratFile && $suratFile->isValid()) {
+            $rules['surat_permohonan'] = 'max_size[surat_permohonan,2048]|ext_in[surat_permohonan,pdf]';
+        }
+        $rundownFile = $this->request->getFile('rundown');
+        if ($rundownFile && $rundownFile->isValid()) {
+            $rules['rundown'] = 'max_size[rundown,2048]|ext_in[rundown,pdf]';
+        }
+
         if (!$this->validate($rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        // 2. CEK OVERLAP (Wajib ada di update!)
-        $roomId = $res['room_id']; // Menggunakan room_id lama
         $tanggal = $this->request->getPost('tanggal');
         $jamMulai = $this->request->getPost('jam_mulai');
         $jamSelesai = $this->request->getPost('jam_selesai');
 
-        // Cek overlap, tapi KECUALIKAN id reservasi saat ini sendiri agar tidak bentrok dengan datanya sendiri
+        // Validasi logika tanggal lampau & jam selesai
+        if ($tanggal < date('Y-m-d')) {
+            return redirect()->back()->withInput()->with('error', 'Tanggal kegiatan tidak boleh di masa lampau.');
+        }
+
+        if ($jamSelesai <= $jamMulai) {
+            return redirect()->back()->withInput()->with('error', 'Jam selesai harus setelah jam mulai.');
+        }
+
+        // 2. CEK OVERLAP
+        $roomId = $res['room_id']; // Menggunakan room_id lama
+
+        // Cek overlap, tapi KECUALIKAN id reservasi saat ini sendiri
         if ($this->resModel->checkOverlap($roomId, $tanggal, $jamMulai, $jamSelesai, $id)) {
             return redirect()->back()->withInput()->with('error', 'Waktu tersebut sudah terisi oleh reservasi lain.');
         }
 
-        // 3. Handle File Update & Hapus File Lama (Clean up)
+        // 3. Handle File Update & Hapus File Lama
         $suratName = $res['surat_permohonan'];
-        $suratFile = $this->request->getFile('surat_permohonan');
         if ($suratFile && $suratFile->isValid()) {
-            if (file_exists(WRITEPATH . 'uploads/surat_permohonan/' . $suratName)) {
-                unlink(WRITEPATH . 'uploads/surat_permohonan/' . $suratName); // Hapus file lama
+            if (!empty($res['surat_permohonan']) && file_exists(WRITEPATH . 'uploads/surat_permohonan/' . basename($res['surat_permohonan']))) {
+                @unlink(WRITEPATH . 'uploads/surat_permohonan/' . basename($res['surat_permohonan'])); // Hapus file lama
             }
             $suratName = $suratFile->getRandomName();
             $suratFile->move(WRITEPATH . 'uploads/surat_permohonan', $suratName);
         }
 
-        // ... (Lakukan hal yang sama untuk rundown) ...
+        $rundownName = $res['rundown'];
+        if ($rundownFile && $rundownFile->isValid()) {
+            if (!empty($res['rundown']) && file_exists(WRITEPATH . 'uploads/rundown/' . basename($res['rundown']))) {
+                @unlink(WRITEPATH . 'uploads/rundown/' . basename($res['rundown'])); // Hapus file lama
+            }
+            $rundownName = $rundownFile->getRandomName();
+            $rundownFile->move(WRITEPATH . 'uploads/rundown', $rundownName);
+        }
 
         $this->resModel->update($id, [
             'nama_kegiatan'    => $this->request->getPost('nama_kegiatan'),
+            'tanggal'          => $tanggal,
+            'jam_mulai'        => $jamMulai,
+            'jam_selesai'      => $jamSelesai,
             'surat_permohonan' => $suratName,
-            // ... field lainnya
+            'rundown'          => $rundownName,
         ]);
 
         return redirect()->to('/ormawa/reservations/detail/' . $id)->with('success', 'Berhasil diperbarui.');
+    }
+
+    public function resFinish($id)
+    {
+        $session = session();
+        $orgId   = $session->get('organisasi_id');
+
+        // Proteksi: Hanya pemilik data yang bisa menyelesaikan dan hanya jika status 'disetujui'
+        $res = $this->resModel->where('id', $id)->where('organisasi_id', $orgId)->first();
+        if (!$res) {
+            return redirect()->to('/ormawa/reservations')->with('error', 'Akses ditolak.');
+        }
+
+        // Cek jika statusnya bukan 'disetujui' atau sudah lewat waktunya
+        $isFinished = ($res['status'] === 'selesai') || ($res['status'] === 'disetujui' && (new \DateTime('now', new \DateTimeZone('Asia/Makassar')) > new \DateTime($res['tanggal'] . ' ' . $res['jam_selesai'], new \DateTimeZone('Asia/Makassar'))));
+
+        if ($res['status'] !== 'disetujui' || $isFinished) {
+            return redirect()->to('/ormawa/reservations/detail/' . $id)->with('error', 'Permohonan tidak dalam masa peminjaman aktif.');
+        }
+
+        // Update status ke 'selesai' di database
+        $this->resModel->update($id, [
+            'status' => 'selesai',
+            'catatan_admin' => 'Peminjaman diselesaikan lebih awal oleh ORMAWA.'
+        ]);
+
+        return redirect()->to('/ormawa/reservations/detail/' . $id)->with('success', 'Peminjaman ruangan berhasil diselesaikan.');
     }
 }

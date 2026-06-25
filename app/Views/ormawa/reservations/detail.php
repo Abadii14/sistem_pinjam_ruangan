@@ -2,6 +2,7 @@
 /**
  * @var array $reservation
  */
+$isFinished = ($reservation['status'] === 'selesai') || ($reservation['status'] === 'disetujui' && (new \DateTime('now', new \DateTimeZone('Asia/Makassar')) > new \DateTime($reservation['tanggal'] . ' ' . $reservation['jam_selesai'], new \DateTimeZone('Asia/Makassar'))));
 ?>
 
 <?= $this->extend('layout/main') ?>
@@ -26,6 +27,8 @@
                 
                 <?php if ($reservation['status'] === 'menunggu') : ?>
                     <span class="badge badge-status bg-warning text-dark px-3 py-2"><i class="fa-solid fa-clock me-1"></i> Menunggu Persetujuan</span>
+                <?php elseif ($isFinished) : ?>
+                    <span class="badge badge-status bg-info text-white px-3 py-2"><i class="fa-solid fa-flag-checkered me-1"></i> Selesai Peminjaman</span>
                 <?php elseif ($reservation['status'] === 'disetujui') : ?>
                     <span class="badge badge-status bg-success text-white px-3 py-2"><i class="fa-solid fa-circle-check me-1"></i> Disetujui</span>
                 <?php else : ?>
@@ -125,10 +128,16 @@
                 </div>
                 
                 <!-- TOMBOL EDIT DITAMBAHKAN DI SINI -->
-                <div class="d-grid mt-4">
+                <div class="d-grid gap-2 mt-4">
                     <a href="<?= base_url('ormawa/reservations/edit/' . $reservation['id']) ?>" class="btn btn-warning text-dark fw-semibold shadow-sm">
                         <i class="fa-solid fa-pen-to-square me-1"></i> Edit Pengajuan
                     </a>
+                    <form action="<?= base_url('ormawa/reservations/delete/' . $reservation['id']) ?>" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan dan menghapus pengajuan ini?')">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="btn btn-danger text-white fw-semibold shadow-sm w-100">
+                            <i class="fa-solid fa-trash me-1"></i> Batalkan & Hapus
+                        </button>
+                    </form>
                 </div>
             <?php else : ?>
                 <div class="p-3 bg-light rounded-3">
@@ -138,9 +147,21 @@
                     </p>
                 </div>
                 
-                <?php if ($reservation['status'] === 'disetujui') : ?>
-                    <div class="alert alert-success mt-4 mb-0 border-0 small" role="alert">
+                <?php if ($reservation['status'] === 'disetujui' && !$isFinished) : ?>
+                    <div class="alert alert-success mt-4 mb-3 border-0 small" role="alert">
                         <i class="fa-solid fa-circle-check me-2"></i> <strong>Selamat!</strong> Ruangan berhasil dipesan.
+                    </div>
+                    <div class="d-grid mt-2">
+                        <form action="<?= base_url('ormawa/reservations/finish/' . $reservation['id']) ?>" method="POST" onsubmit="return confirm('Apakah Anda sudah selesai menggunakan ruangan dan ingin menyelesaikan peminjaman ini?')">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn btn-info text-white fw-semibold shadow-sm w-100 py-2">
+                                <i class="fa-solid fa-flag-checkered me-1"></i> Selesai Meminjam
+                            </button>
+                        </form>
+                    </div>
+                <?php elseif ($reservation['status'] === 'selesai' || $isFinished) : ?>
+                    <div class="alert alert-info mt-4 mb-0 border-0 small text-white" role="alert" style="background-color: #0dcaf0;">
+                        <i class="fa-solid fa-circle-check me-2"></i> Peminjaman ruangan telah selesai dilaksanakan.
                     </div>
                 <?php else : ?>
                     <div class="alert alert-danger mt-4 mb-0 border-0 small" role="alert">

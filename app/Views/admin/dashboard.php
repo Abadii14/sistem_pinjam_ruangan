@@ -84,7 +84,7 @@
 
 <div class="row g-4">
     <!-- Menunggu Persetujuan -->
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="card card-custom border-0 bg-warning bg-opacity-10 p-4 h-100">
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <span class="badge bg-warning text-dark fw-bold px-3 py-2">Menunggu</span>
@@ -97,7 +97,7 @@
     </div>
 
     <!-- Disetujui -->
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="card card-custom border-0 bg-success bg-opacity-10 p-4 h-100">
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <span class="badge bg-success text-white fw-bold px-3 py-2">Disetujui</span>
@@ -109,8 +109,21 @@
         </div>
     </div>
 
+    <!-- Selesai -->
+    <div class="col-md-3">
+        <div class="card card-custom border-0 bg-info bg-opacity-10 p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <span class="badge bg-info text-white fw-bold px-3 py-2">Selesai</span>
+                <i class="fa-solid fa-flag-checkered fa-2x text-info"></i>
+            </div>
+            <h5 class="fw-semibold mb-1 text-dark">Reservasi Selesai</h5>
+            <h1 class="fw-bold mb-0 text-dark"><?= esc($res_selesai ?? 0) ?></h1>
+            <p class="text-muted small mt-2 mb-0">Peminjaman yang telah selesai terlaksana.</p>
+        </div>
+    </div>
+
     <!-- Ditolak -->
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="card card-custom border-0 bg-danger bg-opacity-10 p-4 h-100">
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <span class="badge bg-danger text-white fw-bold px-3 py-2">Ditolak</span>
@@ -118,7 +131,7 @@
             </div>
             <h5 class="fw-semibold mb-1 text-dark">Reservasi Ditolak</h5>
             <h1 class="fw-bold mb-0 text-dark"><?= esc($res_ditolak) ?></h1>
-            <p class="text-muted small mt-2 mb-0">Ditolak karena tidak memenuhi syarat atau bentrok.</p>
+            <p class="text-muted small mt-2 mb-0">Ditolak atau dibatalkan karena suatu alasan.</p>
         </div>
     </div>
 </div>

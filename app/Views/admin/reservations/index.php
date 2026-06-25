@@ -89,7 +89,11 @@
                             <small class="text-muted"><?= substr($res['jam_mulai'], 0, 5) ?> - <?= substr($res['jam_selesai'], 0, 5) ?></small>
                         </td>
                         <td class="text-center">
-                            <?php if ($res['status'] === 'menunggu') : ?>
+                            <?php 
+                            $isFinished = ($res['status'] === 'selesai') || ($res['status'] === 'disetujui' && (new \DateTime('now', new \DateTimeZone('Asia/Makassar')) > new \DateTime($res['tanggal'] . ' ' . $res['jam_selesai'], new \DateTimeZone('Asia/Makassar'))));
+                            if ($isFinished) : ?>
+                                <span class="badge bg-info text-white px-3 py-2" style="border-radius: 20px; font-weight: 500;">Selesai</span>
+                            <?php elseif ($res['status'] === 'menunggu') : ?>
                                 <span class="badge bg-warning text-dark px-3 py-2" style="border-radius: 20px; font-weight: 500;">Menunggu</span>
                             <?php elseif ($res['status'] === 'disetujui') : ?>
                                 <span class="badge bg-success text-white px-3 py-2" style="border-radius: 20px; font-weight: 500;">Disetujui</span>
@@ -102,10 +106,14 @@
                                 <i class="fa-solid fa-eye"></i>
                             </a>
                             
-                            <?php if ($res['status'] === 'disetujui') : ?>
-                                <button type="button" class="btn btn-sm btn-danger text-white" style="opacity: 0.3; cursor: not-allowed; border-radius: 8px; width: 32px; height: 32px; padding: 0; line-height: 32px;" title="Data disetujui tidak dapat dihapus" disabled>
-                                    <i class="fa-solid fa-trash-can"></i>
-                                </button>
+                            <?php if ($res['status'] === 'disetujui' && !$isFinished) : ?>
+                                <form action="<?= base_url('admin/reservations/reject/' . $res['id']) ?>" method="POST" class="d-inline form-tolak-disetujui">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="catatan_admin" class="catatan-tolak-val">
+                                    <button type="submit" class="btn btn-sm btn-danger text-white" title="Batalkan & Tolak Peminjaman" style="border-radius: 8px; width: 32px; height: 32px; padding: 0; line-height: 32px;">
+                                        <i class="fa-solid fa-ban"></i>
+                                    </button>
+                                </form>
                             <?php else : ?>
                                 <form action="<?= base_url('admin/reservations/delete/' . $res['id']) ?>" method="POST" class="d-inline form-hapus">
                                     <?= csrf_field() ?>
@@ -153,6 +161,41 @@
                 }
             }).then((result) => {
                 if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
+
+        $('.form-tolak-disetujui').on('submit', function(e) {
+            e.preventDefault();
+            const form = this;
+
+            Swal.fire({
+                title: 'Batalkan & Tolak Peminjaman',
+                text: 'Masukkan alasan pembatalan peminjaman ruangan (wajib):',
+                input: 'textarea',
+                inputPlaceholder: 'Tulis alasan pembatalan di sini...',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Batalkan',
+                cancelButtonText: 'Kembali',
+                reverseButtons: true,
+                buttonsStyling: false,
+                customClass: {
+                    popup: 'border-radius-16 p-4 shadow-lg text-center',
+                    confirmButton: 'btn btn-danger btn-lg px-4 mx-2 fw-semibold fallback-btn',
+                    cancelButton: 'btn btn-secondary btn-lg px-4 mx-2 fw-semibold fallback-btn',
+                    title: 'fw-bold text-dark pt-3 fs-4',
+                    input: 'form-control border-1 mt-2 mx-auto w-100'
+                },
+                inputValidator: (value) => {
+                    if (!value || !value.trim()) {
+                        return 'Alasan pembatalan wajib diisi!';
+                    }
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $(form).find('.catatan-tolak-val').val(result.value);
                     form.submit();
                 }
             });

@@ -43,7 +43,7 @@ class ReservationModel extends Model
         'tanggal'          => 'required|valid_date[Y-m-d]',
         'jam_mulai'        => 'required',
         'jam_selesai'      => 'required',
-        'status'           => 'required|in_list[menunggu,disetujui,ditolak]',
+        'status'           => 'required|in_list[menunggu,disetujui,ditolak,selesai]',
     ];
 
     // Pesan error Bahasa Indonesia yang ramah untuk ORMAWA
@@ -108,7 +108,7 @@ class ReservationModel extends Model
     {
         $builder = $this->where('room_id', $room_id)
                         ->where('tanggal', $tanggal)
-                        ->where('status', 'disetujui'); // Hanya mengecek bentrok dengan yang sudah disetujui
+                        ->whereIn('status', ['disetujui', 'selesai']); // Mengecek bentrok dengan yang disetujui atau selesai
 
         if ($exclude_id) {
             $builder->where('id !=', $exclude_id);

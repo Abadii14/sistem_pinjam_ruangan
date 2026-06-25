@@ -20,16 +20,96 @@
             align-items: center;
             justify-content: center;
             padding: 2rem 1rem;
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        /* Sliding Background Image container */
+        .bg-image-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: -2;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .bg-image {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            transform: scale(1.05);
+            animation: bgFadeIn 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes bgFadeIn {
+            0% {
+                transform: scale(1.05);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 0.16;
+            }
+        }
+
+        /* Overlay with radial dark blue gradient */
+        .bg-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at center, rgba(30, 41, 59, 0.3) 0%, rgba(15, 23, 42, 0.92) 80%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Abstract grid overlay layer */
+        .grid-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -1;
+            pointer-events: none;
         }
         
         .login-card {
             border: none;
             border-radius: 1.25rem;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 30px rgba(59, 130, 246, 0.1);
             background-color: #ffffff;
             width: 100%;
             max-width: 450px;
             overflow: hidden;
+            opacity: 0;
+            transform: translateY(30px);
+            animation: cardSlideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation-delay: 0.2s;
+            z-index: 10;
+        }
+
+        @keyframes cardSlideUp {
+            0% {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .login-header {
@@ -108,6 +188,12 @@
     </style>
 </head>
 <body>
+
+<div class="bg-image-container">
+    <img src="<?= base_url('assets/images/sipermawa_bg.png') ?>" alt="University Space" class="bg-image">
+</div>
+<div class="bg-overlay"></div>
+<div class="grid-layer"></div>
 
 <div class="login-card">
     <div class="login-header">

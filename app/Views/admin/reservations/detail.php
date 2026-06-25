@@ -3,6 +3,7 @@
  * @var array $reservation
  * @var array $rooms
  */
+$isFinished = ($reservation['status'] === 'selesai') || ($reservation['status'] === 'disetujui' && (new \DateTime('now', new \DateTimeZone('Asia/Makassar')) > new \DateTime($reservation['tanggal'] . ' ' . $reservation['jam_selesai'], new \DateTimeZone('Asia/Makassar'))));
 ?>
 
 <?= $this->extend('layout/main') ?>
@@ -27,6 +28,8 @@
                 
                 <?php if ($reservation['status'] === 'menunggu') : ?>
                     <span class="badge badge-status bg-warning text-dark px-3 py-2"><i class="fa-solid fa-clock me-1"></i> Menunggu Persetujuan</span>
+                <?php elseif ($isFinished) : ?>
+                    <span class="badge badge-status bg-info text-white px-3 py-2"><i class="fa-solid fa-flag-checkered me-1"></i> Selesai Peminjaman</span>
                 <?php elseif ($reservation['status'] === 'disetujui') : ?>
                     <span class="badge badge-status bg-success text-white px-3 py-2"><i class="fa-solid fa-circle-check me-1"></i> Disetujui</span>
                 <?php else : ?>
@@ -164,13 +167,37 @@
                     </form>
                 </div>
             </div>
+        <?php elseif ($reservation['status'] === 'disetujui' && !$isFinished) : ?>
+            <div class="card card-custom bg-white p-4 h-100">
+                <h5 class="fw-bold mb-3 text-danger border-bottom pb-2"><i class="fa-solid fa-circle-xmark me-2"></i>Batalkan & Tolak</h5>
+                <p class="text-muted small">Anda dapat membatalkan peminjaman ruangan yang sudah disetujui ini. Alasan pembatalan <strong>wajib</strong> diisi.</p>
+                
+                <div class="mb-3">
+                    <label for="catatan_input_cancel" class="form-label small fw-semibold">Alasan Pembatalan</label>
+                    <textarea id="catatan_input_cancel" rows="4" class="form-control" placeholder="Masukkan alasan pembatalan peminjaman ruangan yang valid..."></textarea>
+                </div>
+
+                <form action="<?= base_url('admin/reservations/reject/' . $reservation['id']) ?>" method="POST" id="cancelForm" class="w-100">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="catatan_admin" id="cancel_catatan">
+                    <button type="button" class="btn btn-danger w-100 py-2 fw-semibold" onclick="submitCancelAction()">
+                        <i class="fa-solid fa-ban me-1"></i> Batalkan & Tolak Peminjaman
+                    </button>
+                </form>
+            </div>
         <?php else : ?>
             <div class="card card-custom bg-white p-4 h-100 text-center d-flex flex-column align-items-center justify-content-center">
                 <div class="rounded-circle bg-light d-flex align-items-center justify-content-center mb-3" style="width: 70px; height: 70px;">
                     <i class="fa-solid fa-lock fa-2x text-muted"></i>
                 </div>
                 <h6 class="fw-bold mb-1">Pengajuan Dikunci</h6>
-                <p class="text-muted small">Tindakan persetujuan telah diambil dan status tidak dapat diubah kembali demi menjaga validitas riwayat.</p>
+                <p class="text-muted small">
+                    <?php if ($isFinished) : ?>
+                        Peminjaman ruangan ini telah selesai dilaksanakan.
+                    <?php else : ?>
+                        Tindakan penolakan telah diambil dan status tidak dapat diubah kembali.
+                    <?php endif; ?>
+                </p>
             </div>
         <?php endif; ?>
     </div>
@@ -193,6 +220,18 @@ function submitAction(action) {
             document.getElementById('reject_catatan').value = note;
             document.getElementById('rejectForm').submit();
         }
+    }
+}
+
+function submitCancelAction() {
+    var note = document.getElementById('catatan_input_cancel').value;
+    if (!note.trim()) {
+        alert('Alasan pembatalan/penolakan wajib diisi.');
+        return;
+    }
+    if (confirm('Apakah Anda yakin ingin MEMBATALKAN & MENOLAK permohonan reservasi yang sudah disetujui ini?')) {
+        document.getElementById('cancel_catatan').value = note;
+        document.getElementById('cancelForm').submit();
     }
 }
 </script>
